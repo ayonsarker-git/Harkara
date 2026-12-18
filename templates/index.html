@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wi-Fi Share</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <!-- QR কোড তৈরির লাইটওয়েট লাইব্রেরি (আলাদা pip install লাগবে না) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+    <script src="{{ url_for('static', filename='script.js') }}" defer></script>
+</head>
+<body>
+    <!-- ব্যাকগ্রাউন্ডের গ্লোয়িং অর্ব (যাতে ফ্রস্টেড গ্লাস সুন্দরভাবে ফুটে ওঠে) -->
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+
+    <main class="app-shell">
+        <!-- ওপরের HTTP + IP + QR টগল বার (১ম ছবির মতো) -->
+        <header class="top-bar glass">
+            <span class="http-badge">HTTP</span>
+            <button type="button" class="ip-btn" id="copyIpBtn" data-url="{{ server_url }}" title="কপি করতে ক্লিক করো">
+                {{ local_ip }}
+            </button>
+            <button type="button" class="qr-icon-btn" id="qrToggleBtn" aria-label="QR Code দেখাও">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+                    <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+                    <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+                    <path d="M14 14h3v3h-3zM20 14v3h-3M14 20h6"></path>
+                </svg>
+            </button>
+        </header>
+
+        <!-- স্ক্রিন ১: Your Files -->
+        <section class="view active" id="filesView">
+            <div class="title-row">
+                <h1 class="section-title">Your Files</h1>
+                <span class="file-count">{{ files|length }}</span>
+            </div>
+
+            <div class="glass-card files-card" id="dropZone">
+                {% if files %}
+                    <ul class="file-list">
+                        {% for file in files %}
+                        <li class="file-item">
+                            <a href="{{ url_for('download_file', filename=file.name) }}" class="file-link">
+                                <span class="type-pill type-{{ file.type }}">{{ file.ext }}</span>
+                                <div class="file-info">
+                                    <span class="file-name">{{ file.name }}</span>
+                                    <span class="file-size">{{ file.size }}</span>
+                                </div>
+                            </a>
+                            <div class="file-actions">
+                                <a href="{{ url_for('download_file', filename=file.name) }}" class="icon-action" title="ডাউনলোড">
+                                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"></path>
+                                    </svg>
+                                </a>
+                                <form action="{{ url_for('delete_file', filename=file.name) }}" method="POST" onsubmit="return confirm('ফাইলটা ডিলিট করবে?')">
+                                    <button type="submit" class="icon-action delete-btn" title="ডিলিট">
+                                        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14"></path>
+                                        </svg>
+                                    </button>
+                                </form>
+                            </div>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <div class="empty-state">
+                        <p>এখনো কোনো ফাইল নেই</p>
+                        <span>নিচের বাটনে চাপ দাও অথবা ফাইল টেনে এখানে ছাড়ো</span>
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- ২য় ছবির স্টাইলে স্ট্রাইপড আপলোড প্রগ্রেস বার -->
+            <div class="progress-card glass hidden" id="progressWrap">
+                <div class="progress-header">
+                    <span id="progressLabel">Uploading...</span>
+                    <span id="progressPercent">0%</span>
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+            </div>
+
+            <input type="file" id="fileInput" multiple hidden>
+            <button type="button" class="primary-btn" id="uploadBtn">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <path d="M12 16V4m0 0l-4 4m4-4l4 4M4 18v1a2 2 0 002 2h12a2 2 0 002-2v-1"></path>
+                </svg>
+                <span>Upload Files</span>
+            </button>
+        </section>
+
+        <!-- স্ক্রিন ২: Scan your QR Code -->
+        <section class="view" id="qrView">
+            <div class="title-row">
+                <h1 class="section-title">Scan your QR Code</h1>
+            </div>
+
+            <div class="glass-card qr-card">
+                <div class="qr-white-frame">
+                    <div id="qrcode" data-url="{{ server_url }}"></div>
+                </div>
+                <p class="qr-hint">একই Wi-Fi থেকে ফোনের ক্যামেরা দিয়ে স্ক্যান করো</p>
+            </div>
+
+            <button type="button" class="primary-btn" id="viewFilesBtn">
+                <span>View Files</span>
+            </button>
+        </section>
+    </main>
+
+    <div class="toast" id="toast"></div>
+</body>
+</html>
